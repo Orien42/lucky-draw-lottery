@@ -7,6 +7,7 @@
 <meta name="description" content="适合会议大屏投影的幸运摇号机：自定义号码范围与数量，滚动开奖，断网也能用。">
 <meta name="theme-color" content="#d9341f">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23d9341f'/%3E%3Ccircle cx='32' cy='32' r='17' fill='%23fff4dc'/%3E%3Cpath d='M25 23h15v5l-7 14h-7l7-13h-8z' fill='%233a0f14'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/title.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -71,20 +72,6 @@
     <div class="actions">
       <button type="button" class="ghost" id="cancelBtn">取消</button>
       <button type="submit" class="save" id="saveBtn">保存设置</button>
-    </div>
-  </form>
-</dialog>
-
-<dialog id="preset" aria-labelledby="pTitle">
-  <form id="presetForm" novalidate>
-    <h2 id="pTitle">预设号码</h2>
-    <p class="hint">输入本轮要强制出现的号码，用空格或逗号分隔。数量不要超过当前抽取数量。</p>
-    <label>预设号码<input id="presetIn" type="text" placeholder="例如：7 18 23" autocomplete="off"></label>
-    <p class="hint" id="presetHint" role="alert"></p>
-    <div class="actions">
-      <button type="button" class="ghost" id="presetClearBtn">清除预设</button>
-      <button type="button" class="ghost" id="presetCancelBtn">取消</button>
-      <button type="submit" class="save" id="presetSaveBtn">保存</button>
     </div>
   </form>
 </dialog>
