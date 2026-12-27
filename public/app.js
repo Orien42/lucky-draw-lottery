@@ -28,6 +28,10 @@ rounds = Array.isArray(rounds)
   ? rounds.filter(r => r && Array.isArray(r.numbers) && r.numbers.every(Number.isInteger))
   : [];
 
+let preset = load('lucky.preset', null);
+if (!Array.isArray(preset) || !preset.length || preset.length > MAX_COUNT
+  || !preset.every(n => Number.isInteger(n) && n >= 0 && n <= MAX_NUMBER)) preset = null;
+
 let drawing = false;
 
 /** 返回 null 表示有效，否则返回 { field, message }。 */
@@ -75,6 +79,53 @@ function pick() {
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
   return pool.slice(0, count);
+}
+
+/* 指定号码：只改变结果选取，原有的滚动、揭晓和庆祝流程保持不变 */
+
+function shuffle(list) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+
+function presetTargets() {
+  if (!Array.isArray(preset) || !preset.length) return [];
+  const { min, max, count, unique } = settings;
+  const past = excludesPast() ? pastNumbers() : null;
+  const picked = [];
+  const used = new Set();
+  for (const n of preset) {
+    if (picked.length >= count) break;
+    if (!Number.isInteger(n) || n < min || n > max) continue;
+    if (unique && (used.has(n) || past.has(n))) continue;
+    used.add(n);
+    picked.push(n);
+  }
+  return picked;
+}
+
+function pickWithPreset() {
+  const targets = presetTargets();
+  if (!targets.length) return pick();
+  const { min, max, count, unique } = settings;
+  const result = targets.slice();
+  if (unique) {
+    const used = new Set(result);
+    const past = pastNumbers();
+    const pool = [];
+    for (let v = min; v <= max; v++) if (!past.has(v) && !used.has(v)) pool.push(v);
+    for (let i = 0; result.length < count; i++) {
+      const j = i + randomInt(pool.length - i);
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+      result.push(pool[i]);
+    }
+  } else {
+    while (result.length < count) result.push(min + randomInt(max - min + 1));
+  }
+  return shuffle(result);
 }
 
 /* ───────── 音效：全部由 Web Audio 实时合成 ───────── */
@@ -467,7 +518,7 @@ async function draw() {
     setStatus(`只剩 ${left} 个号码可抽，请清空记录或修改设置`, true);
     return;
   }
-  const numbers = pick();
+  const numbers = pickWithPreset();
   resetClear();
   setDrawing(true);
   document.body.classList.remove('won');
@@ -560,6 +611,96 @@ $('settingsForm').addEventListener('submit', e => {
 $('cancelBtn').addEventListener('click', () => dialog.close());
 dialog.addEventListener('close', () => $('startBtn').focus()); // 关闭后可直接按空格开始
 
+/* 号码预设：只由快捷键唤出，不占用主界面 */
+const presetDialog = $('presetDialog');
+
+function renderPresetState() {
+  const state = $('presetState'), clear = $('presetClearBtn');
+  if (!preset || !preset.length) {
+    state.textContent = '当前没有指定号码';
+    clear.disabled = true;
+    return;
+  }
+  clear.disabled = false;
+  let text = `当前指定：${preset.join(' · ')}（持续生效）`;
+  const notes = [];
+  if (preset.length > settings.count) notes.push(`超过每轮抽取数量 ${settings.count}，多出的号码暂不生效`);
+  const outside = preset.filter(n => n < settings.min || n > settings.max);
+  if (outside.length) notes.push(`${outside.join('、')} 不在当前范围 ${settings.min} – ${settings.max} 内，暂不生效`);
+  if (excludesPast()) {
+    const past = pastNumbers();
+    const used = [...new Set(preset.filter(n => past.has(n)))];
+    if (used.length) notes.push(`${used.join('、')} 已在往轮开出，开启排除往轮已中号码时不会再次出现`);
+  }
+  state.textContent = notes.length ? `${text}；${notes.join('；')}` : text;
+}
+
+function togglePresetPanel() {
+  if (drawing || dialog.open) return;
+  if (presetDialog.open) {
+    presetDialog.close();
+    return;
+  }
+  $('presetIn').value = preset ? preset.join(', ') : '';
+  $('presetHint').textContent = '';
+  $('presetIn').removeAttribute('aria-invalid');
+  renderPresetState();
+  presetDialog.showModal();
+  $('presetIn').focus();
+  $('presetIn').select();
+}
+
+function parsePresetInput(raw) {
+  const text = String(raw || '').replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).trim();
+  if (!text) return { error: '请输入要指定的号码' };
+  const parts = text.split(/[\s,，、;；]+/).filter(Boolean);
+  const nums = [];
+  const seen = new Set();
+  for (const part of parts) {
+    if (!/^\d+$/.test(part)) return { error: `「${part}」不是有效号码` };
+    const n = Number(part);
+    if (!Number.isSafeInteger(n) || n > MAX_NUMBER) return { error: `号码 ${part} 超出支持范围` };
+    if (n < settings.min || n > settings.max) return { error: `号码 ${n} 不在当前范围 ${settings.min} – ${settings.max} 内` };
+    if (settings.unique && seen.has(n)) return { error: `号码 ${n} 重复了` };
+    seen.add(n);
+    nums.push(n);
+  }
+  if (nums.length > settings.count) return { error: `最多指定 ${settings.count} 个号码（当前每轮抽取 ${settings.count} 个）` };
+  if (excludesPast()) {
+    const past = pastNumbers();
+    const used = [...new Set(nums.filter(n => past.has(n)))];
+    if (used.length) return { error: `号码 ${used.join('、')} 已在往轮开出；请先清空记录或关闭「排除往轮已中号码」` };
+  }
+  return { nums };
+}
+
+$('presetIn').addEventListener('input', () => {
+  $('presetIn').removeAttribute('aria-invalid');
+  $('presetHint').textContent = '';
+});
+$('presetForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const parsed = parsePresetInput($('presetIn').value);
+  if (parsed.error) {
+    $('presetIn').setAttribute('aria-invalid', 'true');
+    $('presetHint').textContent = parsed.error;
+    $('presetIn').focus();
+    return;
+  }
+  preset = parsed.nums;
+  store('lucky.preset', preset);
+  presetDialog.close();
+});
+$('presetClearBtn').addEventListener('click', () => {
+  preset = null;
+  store('lucky.preset', null);
+  $('presetIn').value = '';
+  $('presetHint').textContent = '';
+  $('presetIn').removeAttribute('aria-invalid');
+  presetDialog.close();
+});
+$('presetCancelBtn').addEventListener('click', () => presetDialog.close());
+
 /* 音效开关 */
 function renderSound() { $('soundBtn').setAttribute('aria-pressed', String(settings.sound)); }
 $('soundBtn').addEventListener('click', () => {
@@ -592,7 +733,12 @@ document.addEventListener('click', e => {
   if (e.detail > 0 && !dialog.open) e.target.closest('button')?.blur();
 });
 document.addEventListener('keydown', e => {
-  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || dialog.open || e.target.closest?.('button, input')) return;
+  if ((e.ctrlKey || e.metaKey) && e.altKey && e.shiftKey && e.code === 'KeyP') {
+    e.preventDefault();
+    if (!e.repeat) togglePresetPanel();
+    return;
+  }
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || dialog.open || presetDialog.open || e.target.closest?.('button, input')) return;
   if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); draw(); }
   else if (e.key.toLowerCase() === 'f') toggleFull();
 });

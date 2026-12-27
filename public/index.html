@@ -76,6 +76,21 @@
   </form>
 </dialog>
 
+<dialog id="presetDialog" aria-labelledby="presetTitle">
+  <form id="presetForm" novalidate>
+    <h2 id="presetTitle">号码预设</h2>
+    <p class="preset-state" id="presetState"></p>
+    <label>指定号码<input id="presetIn" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="多个号码用逗号或空格分隔"></label>
+    <p class="preset-tip">数量不超过当前每轮抽取数量，保存后持续生效。</p>
+    <p class="hint" id="presetHint" role="alert"></p>
+    <div class="actions">
+      <button type="button" class="ghost preset-clear" id="presetClearBtn">取消指定</button>
+      <button type="button" class="ghost" id="presetCancelBtn">关闭</button>
+      <button type="submit" class="save" id="presetSaveBtn">保存</button>
+    </div>
+  </form>
+</dialog>
+
 <canvas id="fx" aria-hidden="true"></canvas>
 <script src="app.js"></script>
 </body>
