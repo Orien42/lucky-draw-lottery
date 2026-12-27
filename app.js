@@ -20,6 +20,7 @@ let settings = {
 
 let history = [];
 let drawn = new Set();
+let preset = null;
 let rolling = false;
 let soundOn = true;
 let audioCtx = null;
@@ -32,6 +33,10 @@ function load() {
       if (data.settings) settings = { ...settings, ...data.settings };
       if (Array.isArray(data.history)) history = data.history;
       if (Array.isArray(data.drawn)) drawn = new Set(data.drawn);
+      if (Array.isArray(data.preset)) {
+        const list = [...new Set(data.preset.filter(n => Number.isInteger(n) && n >= 0 && n <= MAX_NUMBER))];
+        preset = list.length ? list : null;
+      }
     }
   } catch (e) {}
   applySettings();
@@ -44,7 +49,8 @@ function save() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       settings,
       history,
-      drawn: [...drawn]
+      drawn: [...drawn],
+      preset
     }));
   } catch (e) {}
 }
@@ -194,16 +200,40 @@ function validateSettings() {
   return { min, max, count, unique, exclude };
 }
 
+function shuffle(list) {
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+
+function presetNumbers() {
+  if (!Array.isArray(preset) || !preset.length) return [];
+  const { min, max, count, exclude } = settings;
+  const picked = [];
+  const seen = new Set();
+  for (const n of preset) {
+    if (picked.length >= count) break;
+    if (!Number.isInteger(n) || n < min || n > max || seen.has(n)) continue;
+    if (exclude && drawn.has(n)) continue;
+    seen.add(n);
+    picked.push(n);
+  }
+  return picked;
+}
+
 function pickNumbers() {
   const { min, max, count, unique, exclude } = settings;
+  const targets = presetNumbers();
+  const result = targets.slice();
+  const used = new Set(result);
   const pool = [];
   for (let i = min; i <= max; i++) {
     if (exclude && drawn.has(i)) continue;
+    if (unique && used.has(i)) continue;
     pool.push(i);
   }
-  if (!pool.length) return [];
-  const result = [];
-  const used = new Set();
   while (result.length < count) {
     if (!pool.length) break;
     const idx = Math.floor(Math.random() * pool.length);
@@ -216,7 +246,68 @@ function pickNumbers() {
     used.add(n);
     if (unique) pool.splice(idx, 1);
   }
-  return result;
+  return targets.length ? shuffle(result) : result;
+}
+
+function renderPresetState() {
+  const state = $('presetState');
+  const clear = $('presetClearBtn');
+  if (!state) return;
+  if (!preset || !preset.length) {
+    state.textContent = '当前没有指定号码';
+    if (clear) clear.disabled = true;
+    return;
+  }
+  if (clear) clear.disabled = false;
+  let text = `当前指定：${preset.join(' · ')}（持续生效）`;
+  const notes = [];
+  if (preset.length > settings.count) notes.push(`超过每轮抽取数量 ${settings.count}，多出的号码暂不生效`);
+  const outside = preset.filter(n => n < settings.min || n > settings.max);
+  if (outside.length) notes.push(`${outside.join('、')} 不在当前范围 ${settings.min} ~ ${settings.max} 内，暂不生效`);
+  if (settings.exclude) {
+    const used = preset.filter(n => drawn.has(n));
+    if (used.length) notes.push(`${used.join('、')} 已在往轮开出，开启排除往轮已中号码时不会再次出现`);
+  }
+  state.textContent = notes.length ? `${text}；${notes.join('；')}` : text;
+}
+
+function togglePresetPanel() {
+  const dlg = $('presetDialog');
+  if (!dlg) return;
+  if (dlg.open) {
+    dlg.close();
+    return;
+  }
+  if ($('settings').open) return;
+  $('presetInput').value = preset ? preset.join(', ') : '';
+  $('presetHint').textContent = '';
+  renderPresetState();
+  dlg.showModal();
+  $('presetInput').focus();
+  $('presetInput').select();
+}
+
+function parsePresetInput(raw) {
+  const text = String(raw || '').replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).trim();
+  if (!text) return { error: '请输入要指定的号码' };
+  const parts = text.split(/[\s,，、;；]+/).filter(Boolean);
+  const nums = [];
+  const seen = new Set();
+  for (const part of parts) {
+    if (!/^\d+$/.test(part)) return { error: `「${part}」不是有效号码` };
+    const n = Number(part);
+    if (!Number.isSafeInteger(n) || n > MAX_NUMBER) return { error: `号码 ${part} 超出支持范围` };
+    if (n < settings.min || n > settings.max) return { error: `号码 ${n} 不在当前范围 ${settings.min} ~ ${settings.max} 内` };
+    if (seen.has(n)) return { error: `号码 ${n} 重复了` };
+    seen.add(n);
+    nums.push(n);
+  }
+  if (nums.length > settings.count) return { error: `最多指定 ${settings.count} 个号码（当前每轮抽取 ${settings.count} 个）` };
+  if (settings.exclude) {
+    const used = nums.filter(n => drawn.has(n));
+    if (used.length) return { error: `号码 ${used.join('、')} 已在往轮开出；请先清空记录或关闭「排除往轮已中号码」` };
+  }
+  return { nums };
 }
 
 function createReels(count) {
@@ -335,6 +426,25 @@ $('clearBtn').addEventListener('click', () => {
   renderHistory();
   $('status').textContent = '记录已清空，准备就绪';
 });
+$('presetForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const parsed = parsePresetInput($('presetInput').value);
+  if (parsed.error) {
+    $('presetHint').textContent = parsed.error;
+    return;
+  }
+  preset = parsed.nums;
+  save();
+  $('presetDialog').close();
+});
+$('presetClearBtn').addEventListener('click', () => {
+  preset = null;
+  save();
+  $('presetInput').value = '';
+  $('presetHint').textContent = '';
+  $('presetDialog').close();
+});
+$('presetCancelBtn').addEventListener('click', () => $('presetDialog').close());
 $('fullBtn').addEventListener('click', () => {
   if (!document.fullscreenElement) {
     document.documentElement.requestFullscreen?.();
@@ -348,6 +458,11 @@ document.addEventListener('fullscreenchange', () => {
   $('fullLabel').textContent = document.fullscreenElement ? '退出全屏' : '全屏';
 });
 document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.altKey && e.shiftKey && e.code === 'KeyP') {
+    e.preventDefault();
+    if (!e.repeat) togglePresetPanel();
+    return;
+  }
   if (e.target.tagName === 'INPUT') return;
   if (e.code === 'Space' || e.code === 'Enter') {
     e.preventDefault();

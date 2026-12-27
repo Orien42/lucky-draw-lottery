@@ -94,6 +94,15 @@ input[type=number]:focus{outline:2px solid var(--gold)}
 .save{background:var(--red);border:none;color:#fff;padding:.6rem 1.4rem;border-radius:8px;cursor:pointer;font-weight:600}
 .save:hover{background:var(--red-dark)}
 
+#presetForm{padding:1.5rem}
+#presetForm h2{margin-bottom:1rem;font-size:1.4em}
+#presetForm input[type=text]{background:#0d0304;border:1px solid #d9341f55;border-radius:8px;padding:.6rem;color:var(--cream);font-size:1.1em;width:100%}
+#presetForm input[type=text]:focus{outline:2px solid var(--gold)}
+.preset-state{font-size:.9em;line-height:1.6;opacity:.9;margin-bottom:.9rem}
+.preset-tip{font-size:.82em;line-height:1.5;opacity:.6;margin-top:.35rem}
+#presetClearBtn{margin-right:auto}
+#presetClearBtn:disabled{opacity:.35;cursor:not-allowed}
+
 #fx{position:fixed;inset:0;pointer-events:none;z-index:10}
 
 @media (max-width:900px){
