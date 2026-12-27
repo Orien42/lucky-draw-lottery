@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>幸运摇号机 · 大会现场抽奖</title>
+<meta name="description" content="适合会议大屏投影的幸运摇号机：自定义号码范围与数量，滚动开奖，断网也能用。">
+<meta name="theme-color" content="#d9341f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23d9341f'/%3E%3Ccircle cx='32' cy='32' r='17' fill='%23fff4dc'/%3E%3Cpath d='M25 23h15v5l-7 14h-7l7-13h-8z' fill='%233a0f14'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="rays" aria-hidden="true"></div>
+<div class="floaters" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<header class="top">
+  <h1 aria-label="幸运摇号机"><span aria-hidden="true">幸</span><span aria-hidden="true">运</span><span aria-hidden="true">摇</span><span aria-hidden="true">号</span><span aria-hidden="true">机</span></h1>
+  <nav class="tools" aria-label="工具">
+    <button type="button" id="soundBtn" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16 9q2 3 0 6M18.5 6.500q4 5.500 0 11"/><path class="off" d="M16 9.500l5 5M21 9.500l-5 5"/></svg>
+      <span>音效</span>
+    </button>
+    <button type="button" id="settingsBtn">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg>
+      <span>设置</span>
+    </button>
+    <button type="button" id="fullBtn">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+      <span id="fullLabel">全屏</span>
+    </button>
+  </nav>
+</header>
+
+<main>
+  <section class="machine" id="machine" aria-label="摇号机">
+    <div class="bulbs" id="bulbs" aria-hidden="true"></div>
+    <div class="window"><div class="stage" id="stage"><div class="reels" id="reels" aria-hidden="true"></div></div></div>
+    <div class="deck">
+      <div class="info">
+        <p class="status" id="status" role="status">准备就绪，好运马上开始</p>
+        <p class="rule" id="rule"></p>
+      </div>
+      <button type="button" class="start" id="startBtn"><span id="startLabel">开始摇号</span></button>
+    </div>
+  </section>
+
+  <aside>
+    <div class="globe" aria-hidden="true"><canvas id="globe"></canvas></div>
+    <section class="history" aria-labelledby="hTitle">
+      <div class="hhead">
+        <h2 id="hTitle">开奖记录</h2>
+        <button type="button" id="clearBtn">清空</button>
+      </div>
+      <ol id="historyList" tabindex="0" aria-label="历次开奖号码"></ol>
+      <p class="empty" id="historyEmpty">还没有开奖。<br>第一个幸运号码会出现在这里。</p>
+    </section>
+  </aside>
+</main>
+
+<dialog id="settings" aria-labelledby="sTitle">
+  <form id="settingsForm" novalidate>
+    <h2 id="sTitle">摇号设置</h2>
+    <div class="pair">
+      <label>最小号码<input id="minIn" type="number" inputmode="numeric" min="0" max="999999" step="1"></label>
+      <label>最大号码<input id="maxIn" type="number" inputmode="numeric" min="0" max="999999" step="1"></label>
+    </div>
+    <label>每轮抽取数量<input id="countIn" type="number" inputmode="numeric" min="1" max="60" step="1"></label>
+    <label class="check"><input id="uniqueIn" type="checkbox"><span>号码不重复<small>同一轮内每个号码最多出现一次</small></span></label>
+    <label class="check"><input id="excludeIn" type="checkbox"><span>排除往轮已中号码<small>抽中过的号码不再参与，清空记录后恢复</small></span></label>
+    <p class="hint" id="formHint" role="alert"></p>
+    <div class="actions">
+      <button type="button" class="ghost" id="cancelBtn">取消</button>
+      <button type="submit" class="save" id="saveBtn">保存设置</button>
+    </div>
+  </form>
+</dialog>
+
+<canvas id="fx" aria-hidden="true"></canvas>
+<script src="app.js"></script>
+</body>
+</html>
